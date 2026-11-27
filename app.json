@@ -1,0 +1,32 @@
+{
+  "plugins": [
+    "expo-secure-store",
+    "expo-font",
+    [
+      "expo-camera",
+      {
+        "cameraPermission": "LaporCepat membutuhkan akses kamera untuk mengambil foto bukti kerusakan."
+      }
+    ],
+    [
+      "expo-location",
+      {
+        "locationWhenInUsePermission": "LaporCepat membutuhkan lokasi untuk menampilkan posisi GPS Anda."
+      }
+    ],
+    [
+      "expo-notifications",
+      {
+        "color": "#5142B8"
+      }
+    ]
+  ],
+  "android": {
+    "permissions": [
+      "ACCESS_COARSE_LOCATION",
+      "ACCESS_FINE_LOCATION",
+      "POST_NOTIFICATIONS"
+    ],
+    "softwareKeyboardLayoutMode": "pan"
+  }
+}
