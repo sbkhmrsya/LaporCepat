@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, StatusBar, AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -13,6 +13,7 @@ import RegisterScreen from './screens/RegisterScreen';
 import SplashScreen from './components/SplashScreen';
 import ScreenTransition from './components/ScreenTransition';
 import { ToastHost } from './utils/toast';
+import PerformanceMonitor from './components/PerformanceMonitor';
 import { getLaporan, createLaporan, deleteLaporan, updateLaporan } from './services/laporanApi';
 import type { Laporan, LaporanBaru, StatusLaporan } from './services/laporanApi';
 import { colors } from './theme';
@@ -43,7 +44,7 @@ function Root(): React.JSX.Element {
     return () => subscription.remove();
   }, [appState, user]);
 
-  const muatLaporan = async (): Promise<void> => {
+  const muatLaporan = useCallback(async (): Promise<void> => {
     setLoadingLaporan(true);
     setErrorLaporan('');
     try {
@@ -55,32 +56,32 @@ function Root(): React.JSX.Element {
     } finally {
       setLoadingLaporan(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (user) muatLaporan();
   }, [user]);
 
-  const tambahLaporan = async (laporanBaru: LaporanBaru): Promise<Laporan> => {
+  const tambahLaporan = useCallback(async (laporanBaru: LaporanBaru): Promise<Laporan> => {
     const hasil = await createLaporan(laporanBaru);
     setLaporan((lama) => [hasil, ...lama]);
     setScreen('home');
     showToast('success', 'Laporan terkirim!', `${hasil.judul} tampil paling atas di Beranda.`);
     return hasil;
-  };
+  }, []);
 
-  const hapusLaporan = async (id: string | number | null): Promise<void> => {
+  const hapusLaporan = useCallback(async (id: string | number | null): Promise<void> => {
     await deleteLaporan(id);
     setLaporan((lama) => lama.filter((x) => String(x.id) !== String(id)));
     showToast('success', 'Laporan dihapus', 'Daftar diperbarui.');
-  };
+  }, []);
 
-  const perbaruiStatus = async (id: string | number | null, status: StatusLaporan): Promise<Laporan> => {
+  const perbaruiStatus = useCallback(async (id: string | number | null, status: StatusLaporan): Promise<Laporan> => {
     const hasil = await updateLaporan(id, { status });
     setLaporan((lama) => lama.map((x) => (String(x.id) === String(id) ? hasil : x)));
     showToast('info', 'Status diperbarui', `${hasil.judul}: ${status}`);
     return hasil;
-  };
+  }, []);
 
   if (showSplash || loading) {
     return (
@@ -151,6 +152,7 @@ export default function App(): React.JSX.Element {
         <StatusBar barStyle="dark-content" />
         <Root />
         <ToastHost />
+        <PerformanceMonitor />
       </AuthProvider>
     </SafeAreaProvider>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, Pressable, StyleSheet, ScrollView,
   RefreshControl, ActivityIndicator, useWindowDimensions,
@@ -30,6 +30,13 @@ const FILTERS: { id: string; label: string; icon: IconName }[] = [
   { id: '🗑️', label: 'Sampah', icon: 'trash' },
 ];
 
+const ERR_META: Record<string, { icon: IconName; bg: string; fg: string }> = {
+  offline:  { icon: 'cloud-offline-outline', bg: colors.dangerBg,  fg: colors.danger },
+  notfound: { icon: 'search-outline',        bg: colors.warningBg, fg: colors.warning },
+  server:   { icon: 'server-outline',        bg: colors.dangerBg,  fg: colors.danger },
+  timeout:  { icon: 'time-outline',          bg: colors.warningBg, fg: colors.warning },
+};
+
 export default function HomeScreen({
   laporan = [], onNavigate = () => {}, loading = false,
   error = '', onRefresh = () => {}, onDelete = async () => {},
@@ -56,13 +63,19 @@ export default function HomeScreen({
   const [cuacaLoading, setCuacaLoading] = useState(true);
   const [cuacaError, setCuacaError] = useState<unknown>(null);
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const muatCuaca = (): void => {
     setCuacaLoading(true);
     setCuacaError(null);
     getCuaca()
-      .then((data: CuacaInfo) => setCuaca(data))       // .then(): sukses -> simpan data
-      .catch((e: unknown) => setCuacaError(e))         // .catch(): gagal -> simpan error
-      .finally(() => setCuacaLoading(false));          // .finally(): matikan loading
+      .then((data: CuacaInfo) => { if (mounted.current) setCuaca(data); })       // .then(): sukses -> simpan data
+      .catch((e: unknown) => { if (mounted.current) setCuacaError(e); })         // .catch(): gagal -> simpan error
+      .finally(() => { if (mounted.current) setCuacaLoading(false); });          // .finally(): matikan loading
   };
 
   // useEffect: ambil cuaca sekali saat layar pertama dibuka.
@@ -102,13 +115,6 @@ export default function HomeScreen({
     });
   }, [laporan, query, filter]);
 
-  const errMeta: Record<string, { icon: IconName; bg: string; fg: string }> = {
-    offline:  { icon: 'cloud-offline-outline', bg: colors.dangerBg,  fg: colors.danger },
-    notfound: { icon: 'search-outline',        bg: colors.warningBg, fg: colors.warning },
-    server:   { icon: 'server-outline',        bg: colors.dangerBg,  fg: colors.danger },
-    timeout:  { icon: 'time-outline',          bg: colors.warningBg, fg: colors.warning },
-  };
-
   return (
     <View style={styles.container}>
       <Header
@@ -132,7 +138,7 @@ export default function HomeScreen({
         ) : cuacaError ? (() => {
           // Error cuaca: pesan sesuai kategori (offline/404/500/timeout) + Coba Lagi.
           const jenis = kategoriError(cuacaError);
-          const meta = errMeta[jenis] || { icon: 'alert-circle-outline' as IconName, bg: colors.dangerBg, fg: colors.danger };
+          const meta = ERR_META[jenis] || { icon: 'alert-circle-outline' as IconName, bg: colors.dangerBg, fg: colors.danger };
           return (
             <View style={styles.cuacaError}>
               <View style={[styles.cuacaErrIcon, { backgroundColor: meta.bg }]}>
@@ -296,7 +302,7 @@ export default function HomeScreen({
           // TASK 01: beda tampilan untuk offline / 404 / 5xx / lainnya.
           const jenis = kategoriError(typeof error === 'string' ? null : error);
           const pesan = typeof error === 'string' ? error : error?.message || PESAN_API.gagal;
-          const meta = errMeta[jenis] || { icon: 'alert-circle-outline' as IconName, bg: colors.dangerBg, fg: colors.danger };
+          const meta = ERR_META[jenis] || { icon: 'alert-circle-outline' as IconName, bg: colors.dangerBg, fg: colors.danger };
           return (
             <View style={styles.stateBox}>
               <View style={[styles.errIcon, { backgroundColor: meta.bg }]}>

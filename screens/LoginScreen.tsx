@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView,
   Platform, ActivityIndicator,
@@ -24,7 +24,12 @@ export default function LoginScreen({ onGoRegister }: { onGoRegister: () => void
   const [busy, setBusy] = useState(false);
   const [bio, setBio] = useState<BiometricInfo>({ available: false, hasFace: false, hasFingerprint: false });
 
-  useEffect(() => { getBiometricInfo().then(setBio); }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    getBiometricInfo().then((b) => { if (mounted.current) setBio(b); });
+    return () => { mounted.current = false; };
+  }, []);
 
   const run = async (fn: () => Promise<unknown>): Promise<void> => {
     setError('');

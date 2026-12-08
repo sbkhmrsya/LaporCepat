@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View, Text, Pressable, StyleSheet, ScrollView, Image, useWindowDimensions,
 } from 'react-native';
@@ -77,75 +77,16 @@ export default function ReportList({
           { flexDirection: modeKolom === '1' ? 'column' : 'row', flexWrap: 'wrap', paddingBottom: 100 },
         ]}
       >
-        {laporan.map((item) => {
-          const st = statusStyle[item.status] || { bg: '#E4E8FE', text: '#4338CA', dot: colors.primary };
-          const cat: { icon?: IconName; bg: string; fg: string } = categoryMeta[item.emoji] || { bg: colors.primaryLight, fg: colors.primary };
-          const statusBerikut: StatusLaporan | undefined = NEXT_STATUS[item.status];
-          const aksi: AksiStatus | null = (statusBerikut && AKSI_STATUS[statusBerikut]) || null;
-          return (
-            <View key={item.id} style={[styles.cardWrap, { width: lebarKartu }]}>
-              <Pressable
-                onPress={() => { setDetail(item); onDetail?.(item); }}
-                style={[styles.card, shadow.card]}
-                accessibilityLabel={`Laporan: ${item.judul}, lokasi ${item.lokasi}, status ${item.status}`}
-              >
-                <View style={styles.topRow}>
-                  <View style={[styles.iconWrap, { backgroundColor: cat.bg }]}>
-                    {item.foto ? (
-                      <Image source={{ uri: item.foto }} style={styles.fotoThumb} />
-                    ) : item.emoji && cat.icon === undefined ? (
-                      <Text style={styles.emoji}>{item.emoji}</Text>
-                    ) : (
-                      <Ionicons name={cat.icon!} size={22} color={cat.fg} />
-                    )}
-                  </View>
-                  <View style={[styles.badge, { backgroundColor: st.bg }]}>
-                    <View style={[styles.badgeDot, { backgroundColor: st.dot }]} />
-                    <Text style={[styles.badgeText, { color: st.text }]}>{item.status}</Text>
-                  </View>
-                </View>
-                <Text style={styles.title} numberOfLines={2}>{item.judul}</Text>
-                <View style={styles.locRow}>
-                  <Ionicons name="location-outline" size={14} color={colors.muted} />
-                  <Text style={styles.loc} numberOfLines={1}>{item.lokasi}</Text>
-                </View>
-                {item.deskripsi ? <Text style={styles.desc} numberOfLines={2}>{item.deskripsi}</Text> : null}
-                <View style={styles.foot}>
-                  <View style={styles.timeRow}>
-                    <Ionicons name="time-outline" size={14} color={colors.placeholder} />
-                    <Text style={styles.time} numberOfLines={1}>{waktuRelatif(item.createdAt ?? null)}</Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    {/* Aksi cepat: lanjutkan status (mis. Dilaporkan -> Verifikasi) */}
-                    {onUpdateStatus && aksi && aksi.label ? (
-                      <Pressable
-                        style={({ pressed }) => [styles.aksi, { backgroundColor: aksi.bg }, pressed && { opacity: 0.7 }]}
-                        onPress={(e) => { e.stopPropagation(); onUpdateStatus(item.id, statusBerikut!); }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${aksi.label} laporan ${item.judul}`}
-                        hitSlop={6}
-                      >
-                        <Ionicons name={aksi.icon} size={14} color={aksi.fg} />
-                        <Text style={[styles.aksiText, { color: aksi.fg }]}>{aksi.label}</Text>
-                      </Pressable>
-                    ) : null}
-                    {onDelete ? (
-                      <Pressable
-                        style={({ pressed }) => [styles.del, pressed && { opacity: 0.6 }]}
-                        onPress={(e) => { e.stopPropagation(); onDelete(item.id); }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Hapus laporan ${item.judul}`}
-                        hitSlop={8}
-                      >
-                        <Ionicons name="trash-outline" size={17} color={colors.danger} />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </View>
-              </Pressable>
-            </View>
-          );
-        })}
+        {laporan.map((item) => (
+          <ReportCard
+            key={item.id}
+            item={item}
+            lebarKartu={lebarKartu}
+            onUpdateStatus={onUpdateStatus}
+            onDelete={onDelete}
+            onDetail={(selected) => { setDetail(selected); onDetail?.(selected); }}
+          />
+        ))}
       </ScrollView>
 
       <LaporanDetailModal
@@ -158,6 +99,89 @@ export default function ReportList({
     </View>
   );
 }
+
+const ReportCard = React.memo(function ReportCard({
+  item,
+  lebarKartu,
+  onUpdateStatus,
+  onDelete,
+  onDetail,
+}: {
+  item: Laporan;
+  lebarKartu: string;
+  onUpdateStatus?: ((id: string | number | null, status: StatusLaporan) => Promise<unknown>) | null;
+  onDelete?: ((id: string | number | null) => void | Promise<unknown>) | null;
+  onDetail?: ((item: Laporan) => void) | null;
+}): React.JSX.Element {
+  const st = useMemo(() => statusStyle[item.status] || { bg: '#E4E8FE', text: '#4338CA', dot: colors.primary }, [item.status]);
+  const cat = useMemo<{ icon?: IconName; bg: string; fg: string }>(() => categoryMeta[item.emoji] || { bg: colors.primaryLight, fg: colors.primary }, [item.emoji]);
+  const statusBerikut = useMemo<StatusLaporan | undefined>(() => NEXT_STATUS[item.status], [item.status]);
+  const aksi = useMemo<AksiStatus | null>(() => (statusBerikut && AKSI_STATUS[statusBerikut]) || null, [statusBerikut]);
+
+  return (
+    <View style={[styles.cardWrap, { width: lebarKartu }]}>
+      <Pressable
+        onPress={() => onDetail?.(item)}
+        style={[styles.card, shadow.card]}
+        accessibilityLabel={`Laporan: ${item.judul}, lokasi ${item.lokasi}, status ${item.status}`}
+      >
+        <View style={styles.topRow}>
+          <View style={[styles.iconWrap, { backgroundColor: cat.bg }]}>
+            {item.foto ? (
+              <Image source={{ uri: item.foto }} style={styles.fotoThumb} />
+            ) : item.emoji && cat.icon === undefined ? (
+              <Text style={styles.emoji}>{item.emoji}</Text>
+            ) : (
+              <Ionicons name={cat.icon!} size={22} color={cat.fg} />
+            )}
+          </View>
+          <View style={[styles.badge, { backgroundColor: st.bg }]}>
+            <View style={[styles.badgeDot, { backgroundColor: st.dot }]} />
+            <Text style={[styles.badgeText, { color: st.text }]}>{item.status}</Text>
+          </View>
+        </View>
+        <Text style={styles.title} numberOfLines={2}>{item.judul}</Text>
+        <View style={styles.locRow}>
+          <Ionicons name="location-outline" size={14} color={colors.muted} />
+          <Text style={styles.loc} numberOfLines={1}>{item.lokasi}</Text>
+        </View>
+        {item.deskripsi ? <Text style={styles.desc} numberOfLines={2}>{item.deskripsi}</Text> : null}
+        <View style={styles.foot}>
+          <View style={styles.timeRow}>
+            <Ionicons name="time-outline" size={14} color={colors.placeholder} />
+            <Text style={styles.time} numberOfLines={1}>{waktuRelatif(item.createdAt ?? null)}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* Aksi cepat: lanjutkan status (mis. Dilaporkan -> Verifikasi) */}
+            {onUpdateStatus && aksi && aksi.label ? (
+              <Pressable
+                style={({ pressed }) => [styles.aksi, { backgroundColor: aksi.bg }, pressed && { opacity: 0.7 }]}
+                onPress={(e) => { e.stopPropagation(); onUpdateStatus(item.id, statusBerikut!); }}
+                accessibilityRole="button"
+                accessibilityLabel={`${aksi.label} laporan ${item.judul}`}
+                hitSlop={6}
+              >
+                <Ionicons name={aksi.icon} size={14} color={aksi.fg} />
+                <Text style={[styles.aksiText, { color: aksi.fg }]}>{aksi.label}</Text>
+              </Pressable>
+            ) : null}
+            {onDelete ? (
+              <Pressable
+                style={({ pressed }) => [styles.del, pressed && { opacity: 0.6 }]}
+                onPress={(e) => { e.stopPropagation(); onDelete(item.id); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Hapus laporan ${item.judul}`}
+                hitSlop={8}
+              >
+                <Ionicons name="trash-outline" size={17} color={colors.danger} />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+    </View>
+  );
+});
 
 function SectionHead({ count }: { count: number }): React.JSX.Element {
   return (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
+import type { NotificationResponse } from 'expo-notifications';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerForPushNotifications, sendLocalDemoNotification } from '../services/notificationService';
 import { useAuth } from '../context/AuthContext';
@@ -10,7 +11,7 @@ export default function NotificationScreen({ onBack, onNavigate }: { onBack:()=>
   const insets=useSafeAreaInsets(); const { user }=useAuth();
   const [token,setToken]=useState(''); const [busy,setBusy]=useState(false); const [lastResponse,setLastResponse]=useState('Belum ada notifikasi yang ditekan.');
   useEffect(()=>{
-    const sub=Notifications.addNotificationResponseReceivedListener((response)=>{
+    const sub=Notifications.addNotificationResponseReceivedListener((response: NotificationResponse)=>{
       const data=response.notification.request.content.data as {screen?:string};
       setLastResponse(`Notifikasi dibuka: ${response.notification.request.content.title||'LaporCepat'}`);
       if(data?.screen==='riwayat') onNavigate('riwayat'); else onNavigate('home');

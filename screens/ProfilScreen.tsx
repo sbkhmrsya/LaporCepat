@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, Pressable, Switch, StyleSheet, ScrollView, TextInput,
 } from 'react-native';
@@ -22,7 +22,12 @@ export default function ProfilScreen({ onBack, laporanCount = 0, onBuat = () => 
   const [notif, setNotif] = useState(true);
   const [showToken, setShowToken] = useState(false);
 
-  useEffect(() => { getBiometricInfo().then((i) => setBioAvailable(i.available)); }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    getBiometricInfo().then((i) => { if (mounted.current) setBioAvailable(i.available); });
+    return () => { mounted.current = false; };
+  }, []);
 
   const onToggle = async (on: boolean): Promise<void> => {
     try { await toggleBiometric(on); } catch (e: any) { notify('Biometrik', e.message || 'Gagal mengubah pengaturan.'); }
