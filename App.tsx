@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StatusBar } from 'react-native';
+import { View, StatusBar, AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import HomeScreen from './screens/HomeScreen';
@@ -26,10 +26,22 @@ function Root(): React.JSX.Element {
   const [laporan, setLaporan] = useState<Laporan[]>([]);
   const [loadingLaporan, setLoadingLaporan] = useState(false);
   const [errorLaporan, setErrorLaporan] = useState<string | Error>('');
+  const [appState, setAppState] = useState<AppStateStatus>('active');
 
   useEffect(() => {
     if (!user) { setScreen('home'); setAuthScreen('login'); }
   }, [user]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (appState.match(/inactive|background/) && nextAppState === 'active') {
+        if (user) muatLaporan();
+        showToast('info', 'Kembali ke aplikasi', 'Data segarkan saat pulang ke depan.');
+      }
+      setAppState(nextAppState);
+    });
+    return () => subscription.remove();
+  }, [appState, user]);
 
   const muatLaporan = async (): Promise<void> => {
     setLoadingLaporan(true);
