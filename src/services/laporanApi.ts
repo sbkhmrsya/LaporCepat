@@ -120,6 +120,26 @@ export async function getLaporanById(id: LaporanId): Promise<Laporan> {
   return Laporan.fromBackend(await api.get(`/laporan/${id}`));
 }
 
+const STORAGE_BUCKET = 'laporan-foto';
+
+async function uploadFotoLaporan(fotoUri: string, userId?: string): Promise<string> {
+  if (/^https?:\/\//i.test(fotoUri)) return fotoUri;
+  const res = await fetch(fotoUri);
+  const arrayBuffer = await res.arrayBuffer();
+  const rawExt = fotoUri.split('?')[0].split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ext = rawExt && rawExt.length <= 5 ? rawExt : 'jpg';
+  const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+  const path = `${userId || 'public'}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const { error } = await supabase.storage
+    .from(STORAGE_BUCKET)
+    .upload(path, arrayBuffer, { contentType, upsert: false });
+  if (error) lemparSupabaseError({ message: `Gagal mengunggah foto ke server: ${error.message}` });
+
+  const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
 export async function createLaporan({ judul, lokasi, emoji = '💡', status = 'Dilaporkan', deskripsi = '', lat = null, lng = null, foto = null, userId = null }: LaporanBaru): Promise<Laporan> {
   validateInput({ judul, lokasi, status });
   const baru = new Laporan({ judul, lokasi, emoji, status, deskripsi, lat, lng, foto, userId });
@@ -128,9 +148,15 @@ export async function createLaporan({ judul, lokasi, emoji = '💡', status = 'D
   if (isSupabaseMode()) {
     lemparSimulasi();
     const { data: authData } = await supabase.auth.getUser();
+    const uid = authData.user?.id;
+    let fotoUrl = baru.foto;
+    if (fotoUrl) {
+      fotoUrl = await uploadFotoLaporan(fotoUrl, uid);
+    }
     const payload = {
       ...baru.toPayload(),
-      ...(authData.user?.id ? { user_id: authData.user.id } : {}),
+      ...(fotoUrl ? { foto: fotoUrl } : {}),
+      ...(uid ? { user_id: uid } : {}),
     };
     const { data, error } = await supabase
       .from('laporan')

@@ -33,5 +33,6 @@ export interface CuacaInfo {
   kelembapan: number; 
   angin: number;     
   kondisi: string;    
-  ikon: IconName;     
+  ikon: IconName;
+  lokasi?: string;
 }

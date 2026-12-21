@@ -132,7 +132,7 @@ const ReportCard = React.memo(function ReportCard({
   const statusBerikut = useMemo<StatusLaporan | undefined>(() => {
     const next = NEXT_STATUS[item.status];
     if (!next) return undefined;
-    if (role === 'admin') return next;
+    if (role === 'admin' && next === 'Diverifikasi') return next;
     if (role === 'teknisi' && (next === 'Dikerjakan' || next === 'Selesai')) return next;
     return undefined;
   }, [item.status, role]);

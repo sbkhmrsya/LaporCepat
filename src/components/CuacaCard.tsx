@@ -9,7 +9,7 @@ import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, shadow } from '../constants/theme';
+import { shadow } from '../constants/theme';
 import type { CuacaInfo } from '../types/cuaca';
 
 export default function CuacaCard({ cuaca }: { cuaca: CuacaInfo }): React.JSX.Element {
@@ -41,7 +41,7 @@ export default function CuacaCard({ cuaca }: { cuaca: CuacaInfo }): React.JSX.El
             </View>
             <View style={styles.teksKondisi}>
               <Text style={styles.kondisiSempit}>{cuaca.kondisi}</Text>
-              <Text style={styles.lokasi}>Cuaca Malang • Open-Meteo</Text>
+              <Text style={styles.lokasi} numberOfLines={1}>Cuaca {cuaca.lokasi || 'Malang'} • Open-Meteo</Text>
             </View>
           </View>
           <View style={styles.barisBawah}>
@@ -66,7 +66,7 @@ export default function CuacaCard({ cuaca }: { cuaca: CuacaInfo }): React.JSX.El
               <Ionicons name={cuaca.ikon} size={sempit ? 28 : 34} color="#fff" />
             </View>
             <Text style={[styles.kondisi, sempit && styles.kondisiSempit]}>{cuaca.kondisi}</Text>
-            <Text style={styles.lokasi}>Cuaca Malang • Open-Meteo</Text>
+            <Text style={styles.lokasi} numberOfLines={1}>Cuaca {cuaca.lokasi || 'Malang'} • Open-Meteo</Text>
           </View>
           <View style={styles.kanan}>
             <Text style={[styles.suhu, sempit && styles.suhuSempit]}>{Math.round(cuaca.suhu)}°</Text>

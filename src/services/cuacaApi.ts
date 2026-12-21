@@ -4,10 +4,16 @@ import { getSimulasi } from './laporanApi';
 import type { CuacaInfo, CuacaResponse } from '../types/cuaca';
 import type { IconName } from '../constants/theme';
 
-const CUACA_URL =
-  'https://api.open-meteo.com/v1/forecast?latitude=-7.9797&longitude=112.6304' +
-  '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m' +
-  '&timezone=Asia%2FBangkok';
+const DEFAULT_LAT = -7.9797;
+const DEFAULT_LNG = 112.6304;
+
+function buildCuacaUrl(lat = DEFAULT_LAT, lng = DEFAULT_LNG): string {
+  return (
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
+    '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m' +
+    '&timezone=auto'
+  );
+}
 
 function cekSimulasi(): void {
   const mode = getSimulasi();
@@ -20,14 +26,14 @@ function cekSimulasi(): void {
   if (mode === '500') throw new ApiError(PESAN_API.server, 500);
 }
 
-export function fetchCuacaRaw(): Promise<CuacaResponse> {
+export function fetchCuacaRaw(lat = DEFAULT_LAT, lng = DEFAULT_LNG): Promise<CuacaResponse> {
   return new Promise<CuacaResponse>((resolve, reject) => {
     cekSimulasi();
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
-    fetch(CUACA_URL, { signal: controller.signal })
+    fetch(buildCuacaUrl(lat, lng), { signal: controller.signal })
       .then((res) => {
         if (res.ok) {
           resolve(res.json() as Promise<CuacaResponse>);
@@ -71,8 +77,8 @@ export function weatherCodeKeTeks(code: number): { teks: string; ikon: IconName 
   return { teks: 'Tidak Diketahui', ikon: 'help-circle-outline' };
 }
 
-export async function getCuaca(): Promise<CuacaInfo> {
-  const raw: CuacaResponse = await fetchCuacaRaw();
+export async function getCuaca(lat?: number, lng?: number, lokasi?: string): Promise<CuacaInfo> {
+  const raw: CuacaResponse = await fetchCuacaRaw(lat, lng);
   const kode = weatherCodeKeTeks(raw.current.weather_code);
   return {
     suhu: raw.current.temperature_2m,
@@ -80,5 +86,6 @@ export async function getCuaca(): Promise<CuacaInfo> {
     angin: raw.current.wind_speed_10m,
     kondisi: kode.teks,
     ikon: kode.ikon,
+    lokasi: lokasi || 'Malang',
   };
 }

@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import {
-  View, Text, Pressable, StyleSheet, ScrollView, StatusBar,
+  View, Text, Pressable, StyleSheet, ScrollView, StatusBar, Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +9,8 @@ import MapViewLeaflet, { PUSAT_MALANG } from '../components/MapViewLeaflet';
 import type { MapMarker, Koordinat } from '../components/MapViewLeaflet';
 import { colors, shadow, statusStyle, radius } from '../constants/theme';
 import type { Laporan, StatusLaporan } from '../dummy-data/models';
-
+import { useAuth } from '../context/auth-context';
+import { waktuRelatif } from '../utils/time';
 
 const STATUS_FILTER = ['Semua', 'Dilaporkan', 'Diverifikasi', 'Dikerjakan', 'Selesai'];
 
@@ -18,7 +19,6 @@ function hashStr(s: string): number {
   for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0;
   return Math.abs(h);
 }
-
 
 function koordinatDariLaporan(item: Laporan): Koordinat {
   if (item?.lat != null && item?.lng != null) {
@@ -36,6 +36,8 @@ export default function MapScreen({ laporan = [], onBack = () => {}, onUpdateSta
   onUpdateStatus?: ((id: string | number | null, status: StatusLaporan) => Promise<unknown>) | null;
 }): React.JSX.Element {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const role = user?.role ?? 'user';
   const [filter, setFilter] = useState('Semua');
   const [terpilih, setTerpilih] = useState<Laporan | null>(null);
 
@@ -57,6 +59,12 @@ export default function MapScreen({ laporan = [], onBack = () => {}, onUpdateSta
     [tampil],
   );
 
+  const pusatPeta = useMemo<Koordinat>(() => {
+    if (terpilih) return koordinatDariLaporan(terpilih);
+    const denganKoord = tampil.find((x) => x.lat != null && x.lng != null);
+    return denganKoord ? { lat: Number(denganKoord.lat), lng: Number(denganKoord.lng) } : PUSAT_MALANG;
+  }, [tampil, terpilih]);
+
   const pilih = useCallback((id: string | number | null) => {
     const item = laporan.find((x) => String(x.id) === String(id));
     if (!item) return;
@@ -67,11 +75,15 @@ export default function MapScreen({ laporan = [], onBack = () => {}, onUpdateSta
     if (!onUpdateStatus) return;
     try {
       await onUpdateStatus(item.id, status);
-      setTerpilih(null);
+      setTerpilih((prev) => (prev && String(prev.id) === String(item.id) ? { ...prev, status } as Laporan : prev));
     } catch {
-      
+      /* toast error ditangani oleh context */
     }
   }, [onUpdateStatus]);
+
+  const stTerpilih = terpilih
+    ? (statusStyle[terpilih.status] || { bg: '#E4E8FE', text: '#4338CA', dot: colors.primary })
+    : null;
 
   return (
     <View style={styles.container}>
@@ -84,7 +96,7 @@ export default function MapScreen({ laporan = [], onBack = () => {}, onUpdateSta
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Peta Laporan</Text>
-          <Text style={styles.headerSub}>{tampil.length} laporan • Malang, Jawa Timur</Text>
+          <Text style={styles.headerSub}>{tampil.length} titik kerusakan dilaporkan</Text>
         </View>
         <View style={styles.livePill}>
           <View style={styles.liveDot} />
@@ -93,46 +105,59 @@ export default function MapScreen({ laporan = [], onBack = () => {}, onUpdateSta
       </LinearGradient>
 
       {/* FILTER STATUS */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
-        {STATUS_FILTER.map((s) => {
-          const aktif = filter === s;
-          return (
-            <Pressable
-              key={s}
-              onPress={() => { setFilter(s); setTerpilih(null); }}
-              style={[styles.filterChip, aktif && styles.filterChipOn]}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter status ${s}`}
-              accessibilityState={{ selected: aktif }}
-            >
-              {s !== 'Semua' && <View style={[styles.filterDot, { backgroundColor: statusStyle[s].dot }]} />}
-              <Text style={[styles.filterText, aktif && styles.filterTextOn]}>{s}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.filterWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          {STATUS_FILTER.map((s) => {
+            const aktif = filter === s;
+            return (
+              <Pressable
+                key={s}
+                onPress={() => { setFilter(s); setTerpilih(null); }}
+                style={[styles.filterChip, aktif && styles.filterChipOn]}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter status ${s}`}
+                accessibilityState={{ selected: aktif }}
+              >
+                {s !== 'Semua' && <View style={[styles.filterDot, { backgroundColor: statusStyle[s].dot }]} />}
+                <Text style={[styles.filterText, aktif && styles.filterTextOn]}>{s}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {/* PETA SUNGGUHAN */}
       <View style={[styles.mapWrap, shadow.card]}>
         <MapViewLeaflet
-          center={PUSAT_MALANG}
-          zoom={13}
+          center={pusatPeta}
+          zoom={14}
           markers={markers}
           aktifId={terpilih?.id || null}
           onMarkerPress={pilih}
         />
       </View>
 
-      {/* KARTU DETAIL + UBAH STATUS CEPAT */}
-      {terpilih ? (
+      {/* KARTU INFO LAPORAN SAAT MARKER DITEKAN */}
+      {terpilih && stTerpilih ? (
         <View style={[styles.sheet, shadow.pop]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[styles.sheetIcon, { backgroundColor: colors.primaryLight }]}>
-              <Text style={{ fontSize: 22 }}>{terpilih.emoji}</Text>
-            </View>
+          <View style={styles.sheetTop}>
+            {terpilih.foto ? (
+              <Image source={{ uri: terpilih.foto }} style={styles.sheetFoto} />
+            ) : (
+              <View style={[styles.sheetIcon, { backgroundColor: colors.primaryLight }]}>
+                <Text style={{ fontSize: 22 }}>{terpilih.emoji}</Text>
+              </View>
+            )}
             <View style={{ flex: 1 }}>
-              <Text style={styles.sheetTitle} numberOfLines={1}>{terpilih.judul}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <View style={styles.sheetBadgeRow}>
+                <View style={[styles.badge, { backgroundColor: stTerpilih.bg }]}>
+                  <View style={[styles.statusDot, { backgroundColor: stTerpilih.dot }]} />
+                  <Text style={[styles.badgeText, { color: stTerpilih.text }]}>{terpilih.status}</Text>
+                </View>
+                <Text style={styles.sheetTime}>{waktuRelatif(terpilih.createdAt ?? null)}</Text>
+              </View>
+              <Text style={styles.sheetTitle} numberOfLines={2}>{terpilih.judul}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
                 <Ionicons name="location-outline" size={13} color={colors.muted} />
                 <Text style={styles.sheetLoc} numberOfLines={1}>
                   {terpilih.lokasi}
@@ -141,34 +166,70 @@ export default function MapScreen({ laporan = [], onBack = () => {}, onUpdateSta
               </View>
             </View>
             <Pressable onPress={() => setTerpilih(null)} hitSlop={8} accessibilityLabel="Tutup detail pin">
-              <Ionicons name="close-circle" size={22} color={colors.placeholder} />
+              <Ionicons name="close-circle" size={24} color={colors.placeholder} />
             </Pressable>
           </View>
-          <Text style={styles.statusLabel}>Ubah status laporan:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {Object.keys(statusStyle).map((s) => {
-              const st = statusStyle[s];
-              const on = terpilih.status === s;
-              return (
+
+          {terpilih.deskripsi ? (
+            <Text style={styles.sheetDesc} numberOfLines={3}>{terpilih.deskripsi}</Text>
+          ) : null}
+
+          {/* Aksi cepat sesuai role */}
+          {role === 'admin' && terpilih.status === 'Dilaporkan' && onUpdateStatus ? (
+            <View style={styles.actionRow}>
+              <Pressable
+                style={[styles.actionBtn, { backgroundColor: colors.successBg }]}
+                onPress={() => ubahStatus(terpilih, 'Diverifikasi')}
+              >
+                <Ionicons name="checkmark-circle-outline" size={16} color={colors.success} />
+                <Text style={[styles.actionText, { color: colors.success }]}>ACC Verifikasi</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.actionBtn, { backgroundColor: colors.dangerBg }]}
+                onPress={() => ubahStatus(terpilih, 'Ditolak')}
+              >
+                <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
+                <Text style={[styles.actionText, { color: colors.danger }]}>Tolak</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {role === 'teknisi' && onUpdateStatus ? (
+            <View style={styles.actionRow}>
+              {terpilih.status === 'Diverifikasi' && (
                 <Pressable
-                  key={s}
-                  onPress={() => ubahStatus(terpilih, s as StatusLaporan)}
-                  disabled={!onUpdateStatus || on}
-                  style={[styles.statusChip, { backgroundColor: on ? st.dot : st.bg }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ubah status menjadi ${s}`}
+                  style={[styles.actionBtn, { backgroundColor: colors.infoBg }]}
+                  onPress={() => ubahStatus(terpilih, 'Dikerjakan')}
                 >
-                  <View style={[styles.statusDot, { backgroundColor: on ? '#fff' : st.dot }]} />
-                  <Text style={[styles.statusText, on && styles.statusTextOn]}>{s}</Text>
+                  <Ionicons name="hand-left-outline" size={16} color={colors.info} />
+                  <Text style={[styles.actionText, { color: colors.info }]}>Klaim Kerjakan</Text>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
+              )}
+              {terpilih.status === 'Dikerjakan' && (
+                <Pressable
+                  style={[styles.actionBtn, { backgroundColor: colors.successBg }]}
+                  onPress={() => ubahStatus(terpilih, 'Selesai')}
+                >
+                  <Ionicons name="checkmark-done" size={16} color={colors.success} />
+                  <Text style={[styles.actionText, { color: colors.success }]}>Tandai Selesai</Text>
+                </Pressable>
+              )}
+              {terpilih.status === 'Selesai' && (
+                <Pressable
+                  style={[styles.actionBtn, { backgroundColor: colors.warningBg }]}
+                  onPress={() => ubahStatus(terpilih, 'Dikerjakan')}
+                >
+                  <Ionicons name="refresh-outline" size={16} color={colors.warning} />
+                  <Text style={[styles.actionText, { color: colors.warning }]}>Belum Selesai</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : null}
         </View>
       ) : (
         <View style={styles.hintBar}>
-          <Ionicons name="albums-outline" size={16} color={colors.primary} />
-          <Text style={styles.hintText}>Geser &amp; zoom peta • tap pin untuk detail laporan</Text>
+          <Ionicons name="location-outline" size={16} color={colors.primary} />
+          <Text style={styles.hintText}>Tap marker di peta untuk melihat detail kerusakan yang dilaporkan</Text>
         </View>
       )}
     </View>
@@ -184,23 +245,29 @@ const styles = StyleSheet.create({
   livePill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.25)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#4ADE80' },
   liveText: { fontSize: 10.5, fontWeight: '900', color: '#fff', letterSpacing: 0.8 },
-  filterScroll: { marginHorizontal: 16, marginTop: 12, flexGrow: 0, zIndex: 15 },
-  filters: { gap: 8, paddingRight: 16 },
-  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 38, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
+  filterWrap: { flexShrink: 0, marginTop: 12, paddingVertical: 4, zIndex: 15 },
+  filters: { gap: 8, paddingHorizontal: 16, alignItems: 'center' },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
   filterChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterDot: { width: 7, height: 7, borderRadius: 4 },
   filterText: { fontSize: 13, fontWeight: '700', color: colors.muted },
   filterTextOn: { color: '#fff' },
   mapWrap: { flex: 1, margin: 16, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, zIndex: 10 },
-  sheet: { margin: 16, marginTop: 0, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 12, borderWidth: 1, borderColor: colors.line },
-  sheetIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  sheet: { margin: 16, marginTop: 0, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 10, borderWidth: 1, borderColor: colors.line },
+  sheetTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  sheetFoto: { width: 60, height: 60, borderRadius: 14, backgroundColor: colors.bg },
+  sheetIcon: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  sheetBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  badgeText: { fontSize: 11, fontWeight: '800' },
+  sheetTime: { fontSize: 11, color: colors.placeholder, fontWeight: '600' },
   sheetTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
-  sheetLoc: { fontSize: 12.5, color: colors.muted, flexShrink: 1 },
-  statusLabel: { fontSize: 11.5, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.8 },
-  statusChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 38, borderRadius: 999 },
+  sheetLoc: { fontSize: 12, color: colors.muted, flexShrink: 1 },
+  sheetDesc: { fontSize: 13, color: colors.text, lineHeight: 18, backgroundColor: colors.bg, padding: 10, borderRadius: 12 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontSize: 12.5, fontWeight: '800', color: colors.text },
-  statusTextOn: { color: '#fff' },
-  hintBar: { margin: 16, marginTop: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primaryLight, borderRadius: 14, minHeight: 44, borderWidth: 1, borderColor: colors.tintBorder },
-  hintText: { fontSize: 12.5, color: colors.primaryDark, fontWeight: '700' },
+  actionRow: { flexDirection: 'row', gap: 8 },
+  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, borderRadius: 12, paddingHorizontal: 10 },
+  actionText: { fontSize: 12.5, fontWeight: '800' },
+  hintBar: { margin: 16, marginTop: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primaryLight, borderRadius: 14, minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.tintBorder },
+  hintText: { fontSize: 12, color: colors.primaryDark, fontWeight: '700', textAlign: 'center' },
 });
