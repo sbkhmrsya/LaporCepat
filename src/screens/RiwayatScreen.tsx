@@ -48,24 +48,26 @@ export default function RiwayatScreen({ laporan = [], onBack = () => {}, onDelet
       </LinearGradient>
 
       {/* FILTER STATUS */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
-        {FILTERS.map((s) => {
-          const aktif = filter === s;
-          return (
-            <Pressable
-              key={s}
-              onPress={() => setFilter(s)}
-              style={[styles.filterChip, aktif && styles.filterChipOn]}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter ${s}`}
-              accessibilityState={{ selected: aktif }}
-            >
-              {s !== 'Semua' && <View style={[styles.filterDot, { backgroundColor: statusStyle[s].dot }]} />}
-              <Text style={[styles.filterText, aktif && styles.filterTextOn]}>{s}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.filterWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          {FILTERS.map((s) => {
+            const aktif = filter === s;
+            return (
+              <Pressable
+                key={s}
+                onPress={() => setFilter(s)}
+                style={[styles.filterChip, aktif && styles.filterChipOn]}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter ${s}`}
+                accessibilityState={{ selected: aktif }}
+              >
+                {s !== 'Semua' && <View style={[styles.filterDot, { backgroundColor: statusStyle[s].dot }]} />}
+                <Text style={[styles.filterText, aktif && styles.filterTextOn]}>{s}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {/* DAFTAR */}
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -99,9 +101,9 @@ const styles = StyleSheet.create({
   headerSub: { fontSize: 12.5, color: '#DDD6FE', marginTop: 2 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.25)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   pillText: { fontSize: 9.5, fontWeight: '900', color: '#fff', letterSpacing: 0.8 },
-  filterScroll: { marginHorizontal: 16, marginTop: 12, flexGrow: 0, zIndex: 15 },
-  filters: { gap: 8, paddingRight: 16 },
-  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 38, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
+  filterWrap: { flexShrink: 0, marginTop: 12, paddingVertical: 4, zIndex: 15 },
+  filters: { gap: 8, paddingHorizontal: 16, alignItems: 'center' },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
   filterChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterDot: { width: 7, height: 7, borderRadius: 4 },
   filterText: { fontSize: 13, fontWeight: '700', color: colors.muted },

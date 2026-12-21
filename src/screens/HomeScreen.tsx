@@ -4,6 +4,7 @@ import {
   RefreshControl, ActivityIndicator, useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Header from '../components/Header';
@@ -72,13 +73,37 @@ export default function HomeScreen({
     return () => { mounted.current = false; };
   }, []);
 
-  const muatCuaca = (): void => {
+  const muatCuaca = async (): Promise<void> => {
     setCuacaLoading(true);
     setCuacaError(null);
-    getCuaca()
-      .then((data: CuacaInfo) => { if (mounted.current) setCuaca(data); })       // .then(): sukses -> simpan data
-      .catch((e: unknown) => { if (mounted.current) setCuacaError(e); })         // .catch(): gagal -> simpan error
-      .finally(() => { if (mounted.current) setCuacaLoading(false); });          // .finally(): matikan loading
+    let lat: number | undefined;
+    let lng: number | undefined;
+    let namaKelurahan: string | undefined;
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        lat = loc.coords.latitude;
+        lng = loc.coords.longitude;
+        try {
+          const geo = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+          const a = geo[0];
+          if (a) {
+            namaKelurahan = a.district || a.subregion || a.city || undefined;
+          }
+        } catch { /* fallback nama lokasi */ }
+      }
+    } catch { /* fallback koordinat default Malang */ }
+
+    try {
+      const data = await getCuaca(lat, lng, namaKelurahan);
+      if (mounted.current) setCuaca(data);
+    } catch (e: unknown) {
+      if (mounted.current) setCuacaError(e);
+    } finally {
+      if (mounted.current) setCuacaLoading(false);
+    }
   };
 
   // useEffect: ambil cuaca sekali saat layar pertama dibuka.
@@ -119,7 +144,7 @@ export default function HomeScreen({
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await onRefresh(); }} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await Promise.all([onRefresh(), muatCuaca()]); }} tintColor={colors.primary} />}
       >
         {/* MODUL 3 — CUACA MALANG (Open-Meteo): loading / error / data */}
         {cuacaLoading ? (
@@ -193,8 +218,8 @@ export default function HomeScreen({
             </View>
             <Text style={styles.heroTitle}>Lapor Kerusakan,{'\n'}Pantau Perbaikan</Text>
             <Text style={styles.heroSub}>Foto, laporkan, dan pantau fasilitas umum di lingkunganmu.</Text>
-            <View style={styles.heroBtns}>
-              {role !== 'teknisi' && (
+            {role !== 'teknisi' && (
+              <View style={styles.heroBtns}>
                 <Pressable
                   style={({ pressed }) => [styles.heroPrimary, pressed && { opacity: 0.85 }]}
                   onPress={() => onNavigate('buat')}
@@ -203,24 +228,13 @@ export default function HomeScreen({
                   <Ionicons name="add-circle" size={19} color={colors.primary} />
                   <Text style={styles.heroPrimaryText}>Buat Laporan</Text>
                 </Pressable>
-              )}
-              <Pressable
-                style={styles.heroGhost}
-                onPress={onRefresh}
-                accessibilityRole="button" accessibilityLabel="Muat ulang laporan"
-              >
-                <Ionicons name="refresh" size={17} color="#fff" />
-              </Pressable>
-            </View>
+              </View>
+            )}
           </View>
           {!isLayarLebar && (
             <View style={styles.heroArt}>
               <View style={styles.heroArtCircle}>
                 <Ionicons name="construct" size={44} color="#fff" />
-              </View>
-              <View style={styles.heroMini}>
-                <Ionicons name="checkmark-circle" size={15} color="#4ADE80" />
-                <Text style={styles.heroMiniText}>Terverifikasi</Text>
               </View>
             </View>
           )}
@@ -371,11 +385,8 @@ const styles = StyleSheet.create({
   heroBtns: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroPrimary: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#fff', paddingHorizontal: 17, minHeight: 46, borderRadius: 14 },
   heroPrimaryText: { fontSize: 14.5, fontWeight: '800', color: colors.primaryDark },
-  heroGhost: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center' },
   heroArt: { justifyContent: 'center', alignItems: 'center', width: 104 },
   heroArtCircle: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
-  heroMini: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, marginTop: 10 },
-  heroMiniText: { fontSize: 11, fontWeight: '800', color: colors.text },
   stats: { flexDirection: 'row', gap: 10, marginBottom: 6 },
   stat: { flex: 1, backgroundColor: '#fff', borderRadius: 18, paddingVertical: 13, paddingHorizontal: 8, alignItems: 'center', borderWidth: 1, borderColor: '#EAECF7' },
   statIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },

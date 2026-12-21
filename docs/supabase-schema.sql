@@ -83,9 +83,9 @@ CREATE POLICY "User dan admin bisa membuat laporan"
   );
 
 -- 6. Kebijakan UPDATE (Ubah / Klaim / Ajukan Batal):
--- - admin: akses penuh mengubah laporan apa pun
--- - teknisi: hanya bisa mengklaim / menyelesaikan laporan terverifikasi
--- - user: hanya bisa mengajukan alasan pembatalan pada laporannya sendiri (status tidak boleh diubah user)
+-- - admin: hanya bisa ACC verifikasi ('Diverifikasi'), tolak ('Ditolak'), atau ACC/tolak pembatalan ('Dibatalkan'/'Dilaporkan')
+-- - teknisi: satu-satunya role yang bisa mengklaim ('Dikerjakan') & menyelesaikan ('Selesai') laporan terverifikasi
+-- - user: hanya bisa mengajukan alasan pembatalan pada laporannya sendiri saat masih 'Dilaporkan'
 CREATE POLICY "Update laporan sesuai role"
   ON public.laporan
   FOR UPDATE
@@ -102,14 +102,18 @@ CREATE POLICY "Update laporan sesuai role"
     )
   )
   WITH CHECK (
-    public.current_user_role() = 'admin'
+    (
+      public.current_user_role() = 'admin'
+      AND status IN ('Dilaporkan', 'Diverifikasi', 'Ditolak', 'Dibatalkan')
+    )
     OR (
       public.current_user_role() = 'teknisi'
-      AND status IN ('Diverifikasi', 'Dikerjakan', 'Selesai')
+      AND status IN ('Dikerjakan', 'Selesai')
     )
     OR (
       public.current_user_role() = 'user'
       AND auth.uid() = user_id
+      AND status = 'Dilaporkan'
     )
   );
 
@@ -119,6 +123,37 @@ CREATE POLICY "Hanya admin yang bisa menghapus laporan"
   ON public.laporan
   FOR DELETE
   USING (public.current_user_role() = 'admin');
+
+-- ============================================================
+-- 8. SUPABASE STORAGE: Bucket & Policy Foto Laporan ('laporan-foto')
+-- ============================================================
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('laporan-foto', 'laporan-foto', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Publik bisa melihat foto laporan" ON storage.objects;
+DROP POLICY IF EXISTS "User login bisa upload foto laporan" ON storage.objects;
+DROP POLICY IF EXISTS "Admin bisa hapus foto laporan" ON storage.objects;
+
+CREATE POLICY "Publik bisa melihat foto laporan"
+  ON storage.objects
+  FOR SELECT
+  USING (bucket_id = 'laporan-foto');
+
+CREATE POLICY "User login bisa upload foto laporan"
+  ON storage.objects
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (bucket_id = 'laporan-foto');
+
+CREATE POLICY "Admin bisa hapus foto laporan"
+  ON storage.objects
+  FOR DELETE
+  TO authenticated
+  USING (
+    bucket_id = 'laporan-foto'
+    AND public.current_user_role() = 'admin'
+  );
 
 -- ============================================================
 -- CARA KHUSUS MENJADIKAN AKUN SEBAGAI ADMIN ATAU TEKNISI

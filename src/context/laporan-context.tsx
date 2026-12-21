@@ -88,7 +88,10 @@ export function LaporanProvider({ children }: { children: React.ReactNode }): Re
     if (user?.role === 'user') {
       throw new Error('User tidak memiliki akses untuk mengubah status laporan.');
     }
-    if (user?.role === 'teknisi' && status !== 'Dikerjakan' && status !== 'Selesai' && status !== 'Diverifikasi') {
+    if (user?.role === 'admin' && status !== 'Diverifikasi' && status !== 'Ditolak') {
+      throw new Error('Admin hanya dapat memverifikasi (ACC) atau menolak laporan. Penyelesaian hanya oleh Teknisi.');
+    }
+    if (user?.role === 'teknisi' && status !== 'Dikerjakan' && status !== 'Selesai') {
       throw new Error('Teknisi hanya dapat mengklaim atau menandai laporan selesai.');
     }
     const hasil = await updateLaporan(id, { status });

@@ -181,37 +181,43 @@ export default function LaporanDetailModal({
             </View>
           ) : null}
 
-          {/* UBAH STATUS — ADMIN PENUH */}
+          {/* VERIFIKASI / TOLAK — ADMIN (hanya ACC Verifikasi & Tolak) */}
           {role === 'admin' && onUpdateStatus ? (
             <View style={styles.statusBox}>
               <View style={styles.statusHead}>
-                <Ionicons name="swap-vertical" size={15} color={colors.primary} />
-                <Text style={styles.statusHeadText}>Kontrol Status (Admin)</Text>
+                <Ionicons name="shield-checkmark-outline" size={15} color={colors.primary} />
+                <Text style={styles.statusHeadText}>Verifikasi Laporan (Admin)</Text>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statusChips}>
-                {STATUS_VALID.map((s) => {
-                  const meta = statusStyle[s];
-                  const on = laporan.status === s;
-                  return (
-                    <Pressable
-                      key={s}
-                      onPress={() => ubahStatus(s)}
-                      disabled={on || menyimpan}
-                      style={[
-                        styles.statusChip,
-                        { backgroundColor: on ? meta.dot : meta.bg },
-                        menyimpan && { opacity: 0.55 },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Ubah status menjadi ${s}`}
-                      accessibilityState={{ selected: on, disabled: menyimpan }}
-                    >
-                      <View style={[styles.statusDot, { backgroundColor: on ? '#fff' : meta.dot }]} />
-                      <Text style={[styles.statusText, on && styles.statusTextOn]}>{s}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              {laporan.status === 'Dilaporkan' ? (
+                <View style={styles.cancelAccRow}>
+                  <Pressable
+                    style={[styles.techBtn, { backgroundColor: colors.successBg }]}
+                    onPress={() => ubahStatus('Diverifikasi')}
+                    disabled={menyimpan}
+                    accessibilityRole="button"
+                    accessibilityLabel="ACC Verifikasi laporan"
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={16} color={colors.success} />
+                    <Text style={[styles.cancelAccText, { color: colors.success }]}>ACC (Verifikasi)</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.techBtn, { backgroundColor: colors.dangerBg }]}
+                    onPress={() => ubahStatus('Ditolak')}
+                    disabled={menyimpan}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tolak laporan"
+                  >
+                    <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
+                    <Text style={[styles.cancelAccText, { color: colors.danger }]}>Tolak</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Text style={styles.savingText}>
+                  {laporan.status === 'Ditolak' || laporan.status === 'Dibatalkan'
+                    ? `Laporan sudah berstatus ${laporan.status}.`
+                    : 'Laporan sudah diverifikasi. Pengerjaan & penyelesaian hanya dapat dilakukan oleh Teknisi.'}
+                </Text>
+              )}
               {menyimpan && (
                 <View style={styles.savingRow}>
                   <ActivityIndicator size="small" color={colors.primary} />

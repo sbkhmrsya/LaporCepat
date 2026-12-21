@@ -37,7 +37,7 @@ export default function RegisterScreen({ onGoLogin }: { onGoLogin: () => void })
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 26, paddingBottom: insets.bottom + 26 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <AuthHeader subtitle="Buat akun gratis dan mulai melapor hari ini" />
 
@@ -50,20 +50,20 @@ export default function RegisterScreen({ onGoLogin }: { onGoLogin: () => void })
 
         <View style={[styles.card, shadow.card]}>
           <AuthInput label="Nama lengkap" icon="person-outline" placeholder="Contoh: Budi Santoso"
-            value={form.nama} onChangeText={set('nama')} error={errors.nama}
+            value={form.nama ?? ''} onChangeText={set('nama')} error={errors.nama}
             autoComplete="name" textContentType="name" />
           <AuthInput label="Username" icon="at-outline" placeholder="warga_baik"
-            value={form.username} onChangeText={set('username')} error={errors.username}
-            autoCapitalize="none" autoCorrect={false} autoComplete="username-new" textContentType="username" />
+            value={form.username ?? ''} onChangeText={set('username')} error={errors.username}
+            autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" />
           <AuthInput label="Email" icon="mail-outline" placeholder="nama@email.com"
-            value={form.email} onChangeText={set('email')} error={errors.email}
+            value={form.email ?? ''} onChangeText={set('email')} error={errors.email}
             autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
             autoComplete="email" textContentType="emailAddress" />
           <AuthInput label="Password" icon="lock-closed-outline" placeholder="Minimal 8 karakter" secure
-            value={form.password} onChangeText={set('password')} error={errors.password}
-            autoCapitalize="none" autoComplete="password-new" textContentType="newPassword" />
+            value={form.password ?? ''} onChangeText={set('password')} error={errors.password}
+            autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" />
           <AuthInput label="Konfirmasi password" icon="shield-checkmark-outline" placeholder="Ulangi password" secure
-            value={form.konfirmasi} onChangeText={set('konfirmasi')} error={errors.konfirmasi}
+            value={form.konfirmasi ?? ''} onChangeText={set('konfirmasi')} error={errors.konfirmasi}
             autoCapitalize="none" onSubmitEditing={submit} />
 
           <Pressable onPress={submit} disabled={busy} accessibilityRole="button" accessibilityLabel="Daftar" style={{ marginTop: 6 }}>
